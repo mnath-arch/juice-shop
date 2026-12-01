@@ -9,6 +9,7 @@ on:
 env:
   NODE_DEFAULT_VERSION: 24
   NPM_VERSION: 11.19.1
+  ENDOR_NAMESPACE: ENDOR-SOLUTIONS-MNATH-DEMO
 
 jobs:
   scan:
@@ -22,12 +23,6 @@ jobs:
       pull-requests: write # Comment on pull requests for new policy violations
       issues: write # Required with pull-requests: write for pull request comments
     steps:
-      - name: "Require Endor Labs namespace"
-        run: |
-          if [ -z "${{ vars.ENDOR_NAMESPACE }}" ]; then
-            echo "Set the Actions variable ENDOR_NAMESPACE to your Endor Labs tenant namespace."
-            exit 1
-          fi
       - name: "Check out Git repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
       - name: "Use Node.js"
@@ -43,7 +38,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
         with:
-          namespace: ${{ vars.ENDOR_NAMESPACE }}
+          namespace: ${{ env.ENDOR_NAMESPACE }}
           scan_dependencies: true
           scan_sast: true
           scan_secrets: true
@@ -56,7 +51,7 @@ jobs:
         if: github.event_name == 'push'
         uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
         with:
-          namespace: ${{ vars.ENDOR_NAMESPACE }}
+          namespace: ${{ env.ENDOR_NAMESPACE }}
           scan_dependencies: true
           scan_sast: true
           scan_secrets: true
