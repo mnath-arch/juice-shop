@@ -1,0 +1,71 @@
+name: "Endor Labs Scan"
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+env:
+  NODE_DEFAULT_VERSION: 24
+  NPM_VERSION: 11.19.1
+
+jobs:
+  scan:
+    name: "Endor Labs scan"
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # Upload the SARIF artifact to GitHub
+      contents: read
+      actions: read # Required for private repositories to upload SARIF files
+      id-token: write # Keyless authentication with Endor Labs
+      pull-requests: write # Comment on pull requests for new policy violations
+      issues: write # Required with pull-requests: write for pull request comments
+    steps:
+      - name: "Require Endor Labs namespace"
+        run: |
+          if [ -z "${{ vars.ENDOR_NAMESPACE }}" ]; then
+            echo "Set the Actions variable ENDOR_NAMESPACE to your Endor Labs tenant namespace."
+            exit 1
+          fi
+      - name: "Check out Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      - name: "Use Node.js"
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 #v7.0.0
+        with:
+          node-version: ${{ env.NODE_DEFAULT_VERSION }}
+      - name: "Install dependencies"
+        run: |
+          npm install --global npm@${{ env.NPM_VERSION }}
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix frontend
+      - name: "Endor Labs scan pull request"
+        if: github.event_name == 'pull_request'
+        uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
+        with:
+          namespace: ${{ vars.ENDOR_NAMESPACE }}
+          scan_dependencies: true
+          scan_sast: true
+          scan_secrets: true
+          scan_github_actions: true
+          pr: true
+          pr_incremental: true
+          enable_pr_comments: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: "Endor Labs scan push to master"
+        if: github.event_name == 'push'
+        uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
+        with:
+          namespace: ${{ vars.ENDOR_NAMESPACE }}
+          scan_dependencies: true
+          scan_sast: true
+          scan_secrets: true
+          scan_github_actions: true
+          pr: false
+          scan_summary_output_type: table
+          sarif_file: findings.sarif
+      - name: "Upload findings to GitHub"
+        if: github.event_name == 'push'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: findings.sarif
