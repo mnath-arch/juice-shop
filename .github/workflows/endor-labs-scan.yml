@@ -2,14 +2,14 @@ name: "Endor Labs Scan"
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, test-branch ]
   pull_request:
     branches: [ master ]
 
 env:
   NODE_DEFAULT_VERSION: 24
   NPM_VERSION: 11.19.1
-  ENDOR_NAMESPACE: ENDOR-SOLUTIONS-MNATH-DEMO
+  ENDOR_NAMESPACE: endor-solutions-mnath-demo
 
 jobs:
   scan:
@@ -47,6 +47,7 @@ jobs:
           pr_incremental: true
           enable_pr_comments: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
+          sarif_file: findings.sarif
       - name: "Endor Labs scan push to master"
         if: github.event_name == 'push'
         uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
@@ -60,7 +61,7 @@ jobs:
           scan_summary_output_type: table
           sarif_file: findings.sarif
       - name: "Upload findings to GitHub"
-        if: github.event_name == 'push'
+        if: ${{ !cancelled() && hashFiles('findings.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: findings.sarif
