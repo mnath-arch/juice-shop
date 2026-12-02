@@ -2,9 +2,9 @@ name: "Endor Labs Scan"
 
 on:
   push:
-    branches: [ master, test-branch ]
+    branches: [ master, develop, test-branch ]
   pull_request:
-    branches: [ master ]
+    branches: [ master, develop ]
 
 env:
   NODE_DEFAULT_VERSION: 24
