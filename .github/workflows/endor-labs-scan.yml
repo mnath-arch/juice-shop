@@ -80,26 +80,30 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
       - name: "Build container image"
         run: docker build --tag juice-shop:endor-scan .
+      - name: "Install endorctl"
+        run: |
+          meta=$(curl --fail --silent --show-error https://api.endorlabs.com/meta/version)
+          version=$(jq --raw-output '.ClientVersion' <<<"$meta")
+          checksum=$(jq --raw-output '.ClientChecksums.ARCH_TYPE_LINUX_AMD64' <<<"$meta")
+          curl --fail --silent --show-error --location \
+            "https://api.endorlabs.com/download/endorlabs/${version}/binaries/endorctl_${version}_linux_amd64" \
+            --output endorctl
+          echo "${checksum}  endorctl" | sha256sum --check
+          chmod +x endorctl
       - name: "Endor Labs container scan"
-        uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
-        env:
-          # The action has no input for this flag, and additional_args is ignored for container scans.
-          ENDOR_CONTAINER_SCAN_BASE_IMAGE_CHECK_UPDATES: "true"
-          ENDOR_CONTAINER_SCAN_DOCKERFILE_PATH: Dockerfile
-        with:
-          namespace: ${{ env.ENDOR_NAMESPACE }}
-          scan_container: true
-          image: juice-shop:endor-scan
-          project_name: juice-shop-container
-          as_ref: true
-          os_reachability: true
-          pr: false
-          scan_dependencies: false
-          scan_sast: false
-          scan_secrets: false
-          scan_github_actions: false
-          scan_summary_output_type: table
-          sarif_file: container-findings.sarif
+        run: |
+          ./endorctl container scan \
+            --namespace="${ENDOR_NAMESPACE}" \
+            --image=juice-shop:endor-scan \
+            --project-name=juice-shop-container \
+            --as-ref=true \
+            --os-reachability=true \
+            --base-image-check-updates=true \
+            --base-image-name=gcr.io/distroless/nodejs24-debian13 \
+            --enable-github-action-token=true \
+            --output-type=table \
+            --sarif-file=container-findings.sarif \
+            --path=.
       - name: "Upload container findings to GitHub"
         if: ${{ !cancelled() && hashFiles('container-findings.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v3
