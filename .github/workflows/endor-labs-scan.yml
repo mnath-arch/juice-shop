@@ -1,6 +1,7 @@
 name: "Endor Labs Scan"
 
 on:
+  workflow_dispatch:
   push:
     branches: [ master, develop, test-branch ]
   pull_request:
@@ -67,7 +68,7 @@ jobs:
           sarif_file: findings.sarif
   container-scan:
     name: "Endor Labs container scan"
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/test-branch')
     runs-on: ubuntu-latest
     permissions:
       security-events: write # Upload the SARIF artifact to GitHub
