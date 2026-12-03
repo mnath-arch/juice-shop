@@ -82,12 +82,17 @@ jobs:
         run: docker build --tag juice-shop:endor-scan .
       - name: "Endor Labs container scan"
         uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
+        env:
+          # The action has no input for this flag, and additional_args is ignored for container scans.
+          ENDOR_CONTAINER_SCAN_BASE_IMAGE_CHECK_UPDATES: "true"
+          ENDOR_CONTAINER_SCAN_DOCKERFILE_PATH: Dockerfile
         with:
           namespace: ${{ env.ENDOR_NAMESPACE }}
           scan_container: true
           image: juice-shop:endor-scan
           project_name: juice-shop-container
           as_ref: true
+          os_reachability: true
           pr: false
           scan_dependencies: false
           scan_sast: false
