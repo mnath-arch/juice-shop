@@ -1,0 +1,105 @@
+name: "Endor Labs Scan"
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master, develop, test-branch ]
+  pull_request:
+    branches: [ master, develop ]
+
+env:
+  NODE_DEFAULT_VERSION: 24
+  NPM_VERSION: 11.19.1
+  ENDOR_NAMESPACE: endor-solutions-mnath-demo
+
+jobs:
+  scan:
+    name: "Endor Labs scan"
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # Upload the SARIF artifact to GitHub
+      contents: read
+      actions: read # Required for private repositories to upload SARIF files
+      id-token: write # Keyless authentication with Endor Labs
+      pull-requests: write # Comment on pull requests for new policy violations
+      issues: write # Required with pull-requests: write for pull request comments
+    steps:
+      - name: "Check out Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      - name: "Use Node.js"
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 #v7.0.0
+        with:
+          node-version: ${{ env.NODE_DEFAULT_VERSION }}
+      - name: "Install dependencies"
+        run: |
+          npm install --global npm@${{ env.NPM_VERSION }}
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix frontend
+      - name: "Endor Labs scan pull request"
+        if: github.event_name == 'pull_request'
+        uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
+        with:
+          namespace: ${{ env.ENDOR_NAMESPACE }}
+          scan_dependencies: true
+          scan_sast: true
+          scan_secrets: true
+          scan_github_actions: true
+          pr: true
+          pr_incremental: true
+          enable_pr_comments: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          sarif_file: findings.sarif
+      - name: "Endor Labs scan push to master"
+        if: github.event_name == 'push'
+        uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
+        with:
+          namespace: ${{ env.ENDOR_NAMESPACE }}
+          scan_dependencies: true
+          scan_sast: true
+          scan_secrets: true
+          scan_github_actions: true
+          pr: false
+          scan_summary_output_type: table
+          sarif_file: findings.sarif
+      - name: "Upload findings to GitHub"
+        if: ${{ !cancelled() && hashFiles('findings.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: findings.sarif
+  container-scan:
+    name: "Endor Labs container scan"
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/test-branch')
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # Upload the SARIF artifact to GitHub
+      contents: read
+      actions: read
+      id-token: write # Keyless authentication with Endor Labs
+    steps:
+      - name: "Check out Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      - name: "Build container image"
+        run: docker build --tag juice-shop:endor-scan .
+      - name: "Install endorctl"
+        run: |
+          meta=$(curl --fail --silent --show-error https://api.endorlabs.com/meta/version)
+          version=$(jq --raw-output '.ClientVersion' <<<"$meta")
+          checksum=$(jq --raw-output '.ClientChecksums.ARCH_TYPE_LINUX_AMD64' <<<"$meta")
+          curl --fail --silent --show-error --location \
+            "https://api.endorlabs.com/download/endorlabs/${version}/binaries/endorctl_${version}_linux_amd64" \
+            --output endorctl
+          echo "${checksum}  endorctl" | sha256sum --check
+          chmod +x endorctl
+      - name: "Endor Labs container scan"
+        run: |
+          ./endorctl container scan \
+            --namespace="${ENDOR_NAMESPACE}" \
+            --image=juice-shop:endor-scan \
+            --project-name=juice-shop-container \
+            --as-ref=true \
+            --os-reachability=true \
+            --base-image-check-updates \
+            --base-image-name=gcr.io/distroless/nodejs24-debian13 \
+            --enable-github-action-token=true \
+            --output-type=table \
+            --path=.
