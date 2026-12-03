@@ -98,15 +98,8 @@ jobs:
             --project-name=juice-shop-container \
             --as-ref=true \
             --os-reachability=true \
-            --base-image-check-updates=true \
+            --base-image-check-updates \
             --base-image-name=gcr.io/distroless/nodejs24-debian13 \
             --enable-github-action-token=true \
             --output-type=table \
-            --sarif-file=container-findings.sarif \
             --path=.
-      - name: "Upload container findings to GitHub"
-        if: ${{ !cancelled() && hashFiles('container-findings.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: container-findings.sarif
-          category: endor-container
