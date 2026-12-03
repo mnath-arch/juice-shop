@@ -65,3 +65,38 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: findings.sarif
+  container-scan:
+    name: "Endor Labs container scan"
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # Upload the SARIF artifact to GitHub
+      contents: read
+      actions: read
+      id-token: write # Keyless authentication with Endor Labs
+    steps:
+      - name: "Check out Git repository"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      - name: "Build container image"
+        run: docker build --tag juice-shop:endor-scan .
+      - name: "Endor Labs container scan"
+        uses: endorlabs/github-action@f46ffb04c928a9c9c356f9627bd60b710ed0963e # v1.1.13
+        with:
+          namespace: ${{ env.ENDOR_NAMESPACE }}
+          scan_container: true
+          image: juice-shop:endor-scan
+          project_name: juice-shop-container
+          as_ref: true
+          pr: false
+          scan_dependencies: false
+          scan_sast: false
+          scan_secrets: false
+          scan_github_actions: false
+          scan_summary_output_type: table
+          sarif_file: container-findings.sarif
+      - name: "Upload container findings to GitHub"
+        if: ${{ !cancelled() && hashFiles('container-findings.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: container-findings.sarif
+          category: endor-container
